@@ -4,6 +4,7 @@ import { FederatedLoginController, findFederatedLoginButtons } from '../shared/f
 import { normalizeOrigin } from '../shared/origins';
 import { isContentMessage } from '../shared/message-validation';
 import { MESSAGE_TYPES, type AutofillResponse, type CredentialSetupResponse } from '../shared/messages';
+import { removeExtensionListeners } from '../shared/extension-listeners';
 
 export default defineContentScript({
   matches: ['https://*/*', 'http://localhost/*', 'http://127.0.0.1/*'],
@@ -56,11 +57,13 @@ export default defineContentScript({
     evaluate();
     ctx.onInvalidated(() => {
       observer.disconnect();
-      browser.runtime.onMessage.removeListener(onMessage);
-      browser.storage.onChanged.removeListener(onStorageChanged);
       document.removeEventListener('visibilitychange', evaluate);
       document.removeEventListener('readystatechange', evaluate);
       for (const type of ['keydown', 'beforeinput', 'paste', 'click']) document.removeEventListener(type, onInteraction, true);
+      removeExtensionListeners(
+        () => browser.runtime.onMessage.removeListener(onMessage),
+        () => browser.storage.onChanged.removeListener(onStorageChanged),
+      );
     });
   },
 });

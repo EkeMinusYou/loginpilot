@@ -5,6 +5,7 @@ import { normalizeOrigin } from '../shared/origins';
 import { isContentMessage } from '../shared/message-validation';
 import { MESSAGE_TYPES, type AutofillResponse, type CredentialSetupResponse, type PasskeyFrameResponse } from '../shared/messages';
 import { PASSKEY_USAGE_EVENT } from '../shared/passkey-usage';
+import { removeExtensionListeners } from '../shared/extension-listeners';
 
 export default defineContentScript({
   matches: ['https://*/*', 'http://localhost/*', 'http://127.0.0.1/*'],
@@ -102,16 +103,10 @@ export default defineContentScript({
       for (const type of ['keydown', 'beforeinput', 'paste', 'click']) {
         document.removeEventListener(type, onUserInteraction, true);
       }
-      for (const removeListener of [
+      removeExtensionListeners(
         () => browser.storage.onChanged.removeListener(onStorageChanged),
         () => browser.runtime.onMessage.removeListener(onMessage),
-      ]) {
-        try {
-          removeListener();
-        } catch {
-          // Extension APIs may already be unavailable during invalidation.
-        }
-      }
+      );
     });
   },
 });

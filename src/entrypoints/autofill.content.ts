@@ -5,6 +5,7 @@ import { PasswordLoginController } from '../shared/password-login';
 import { MESSAGE_TYPES, type AutofillResponse, type CredentialSetupResponse } from '../shared/messages';
 import { normalizeOrigin } from '../shared/origins';
 import { isContentMessage } from '../shared/message-validation';
+import { removeExtensionListeners } from '../shared/extension-listeners';
 
 export default defineContentScript({
   matches: ['http://*/*', 'https://*/*'],
@@ -73,12 +74,14 @@ export default defineContentScript({
     ctx.setInterval(evaluate, 1000);
     ctx.onInvalidated(() => {
       observer.disconnect();
-      browser.storage.onChanged.removeListener(onStorageChanged);
-      browser.runtime.onMessage.removeListener(onRuntimeMessage);
       for (const type of ['keydown', 'beforeinput', 'paste']) document.removeEventListener(type, onInteraction, true);
       for (const type of ['input', 'change', 'visibilitychange']) document.removeEventListener(type, evaluate);
       document.removeEventListener('focusin', onFocus);
       document.removeEventListener('submit', onSubmit, true);
+      removeExtensionListeners(
+        () => browser.storage.onChanged.removeListener(onStorageChanged),
+        () => browser.runtime.onMessage.removeListener(onRuntimeMessage),
+      );
     });
     observeForms();
     for (const delay of [100, 300, 700, 1500, 3000]) ctx.setTimeout(evaluate, delay);

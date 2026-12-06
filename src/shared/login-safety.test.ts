@@ -67,6 +67,26 @@ it('must not submit after the content script is invalidated while awaiting polic
   expect(click).not.toHaveBeenCalled();
 });
 
+it.each([
+  ['password', () => import('../entrypoints/autofill.content')],
+  ['external', () => import('../entrypoints/federated.content')],
+] as const)('cleans up %s login when extension APIs disappear', async (_method, loadScript) => {
+  page('');
+  vi.stubGlobal('isSecureContext', true);
+  const ctx = { isInvalid: false, setTimeout: vi.fn(), setInterval: vi.fn(), onInvalidated: vi.fn() };
+  const { default: script } = await loadScript();
+  await script.main(ctx as never);
+
+  const { runtime, storage } = mocks.browser;
+  try {
+    Object.assign(mocks.browser, { runtime: undefined, storage: undefined });
+    ctx.isInvalid = true;
+    expect(() => ctx.onInvalidated.mock.calls[0]![0]()).not.toThrow();
+  } finally {
+    Object.assign(mocks.browser, { runtime, storage });
+  }
+});
+
 async function startBackground() {
   const stored: Record<string, unknown> = { registeredOrigins: ['https://example.com'] };
   mocks.browser.storage.local.get.mockImplementation(async (key: string | string[]) => Object.fromEntries((Array.isArray(key) ? key : [key]).map((item) => [item, stored[item]])));
